@@ -22,6 +22,8 @@
         <p v-if="ticket?.label" class="text-xs mt-3 font-future tracking-wide" style="color:#6b6e85;">
           {{ ticket.label }} · {{ ticket.eventTitle }}
         </p>
+        <p v-if="ticket?.holderName" class="text-sm font-bold mt-2" style="color:#f5f5fa;overflow-wrap:anywhere;">{{ ticket.holderName }}</p>
+        <p v-if="ticket?.note" class="text-xs font-semibold mt-1" style="color:#ffb066;">{{ ticket.note }}</p>
         <!-- Aucune fermeture automatique : le contrôleur lit le résultat puis ferme lui-même, ce qui relance le scan. -->
         <button type="button" class="w-full mt-6 rounded-2xl py-3 text-sm font-bold transition-transform active:scale-[0.98]" :style="{ background: config.color, color: '#0b0b12' }" @click="$emit('dismiss')">
           Fermer

@@ -45,7 +45,7 @@
               <span v-if="h.ticketLabel" class="font-normal" style="color:var(--text-secondary);"> · {{ h.ticketLabel }}</span>
             </p>
             <p class="text-[11px] mt-0.5 truncate" style="color:var(--text-secondary);">
-              <span v-if="h.buyer">Acheteur {{ h.buyer }} · </span>{{ h.matchedVia === 'serial' ? 'code de secours' : h.matchedVia === 'qr' ? 'QR code' : '' }}
+              <span v-if="h.holderName" class="font-semibold">{{ h.holderName }} · </span><span v-if="h.buyer">Acheteur {{ h.buyer }} · </span>{{ h.matchedVia === 'serial' ? 'code de secours' : h.matchedVia === 'qr' ? 'QR code' : '' }}
             </p>
             <p class="text-[10px]" style="color:var(--text-tertiary);">{{ formatDate(h.timestamp) }}</p>
           </div>

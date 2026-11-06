@@ -28,6 +28,8 @@
         <div class="rounded-2xl p-3.5 text-left mb-5 space-y-0.5" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);">
           <p class="text-[10px] font-bold uppercase tracking-wider" style="color:#ff7a1a;">{{ ticket.label || 'Ticket' }}</p>
           <p class="text-sm font-semibold truncate" style="color:#f5f5fa;">{{ ticket.eventTitle }}</p>
+          <p v-if="ticket.holderName" class="text-sm font-bold pt-1.5" style="color:#f5f5fa;overflow-wrap:anywhere;">{{ ticket.holderName }}</p>
+          <p v-if="ticket.note" class="text-xs font-semibold pt-1" style="color:#ffb066;">{{ ticket.note }}</p>
         </div>
 
         <div class="flex gap-2">
