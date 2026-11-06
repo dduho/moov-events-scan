@@ -101,11 +101,12 @@ export async function getAccessCodeInfo(code) {
  * un rechargement de page, contrairement aux compteurs de session).
  * @returns {Promise<{ ok: boolean, items?: object[], total?: number, page?: number, pageSize?: number }>}
  */
-export async function getScanHistory(code, page = 1, pageSize = 20) {
+export async function getScanHistory(code, page = 1, pageSize = 20, q = '') {
   const url = new URL(`${BASE_URL}/history`)
   url.searchParams.set('code', code)
   url.searchParams.set('page', page)
   url.searchParams.set('pageSize', pageSize)
+  if (q) url.searchParams.set('q', q)
   url.searchParams.set('env', ENV)
   const res = await fetch(url)
   return res.json().catch(() => ({ ok: false }))

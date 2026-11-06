@@ -31,16 +31,26 @@
          rechargement de page, contrairement aux compteurs de session
          ci-dessous), demande explicite : ne pas se limiter a la session. -->
     <div v-if="historyMode" class="flex-1 px-3 py-4 overflow-y-auto">
+      <input v-model="historyQuery" type="search" class="input-glass w-full text-sm mb-3" placeholder="Rechercher : code du ticket, fin du numéro, type…" @input="onHistorySearch" />
       <div v-if="historyLoading" class="text-center py-10 text-sm" style="color:var(--text-tertiary);">Chargement…</div>
-      <div v-else-if="!history.length" class="text-center py-10 text-sm" style="color:var(--text-tertiary);">Aucun scan enregistre pour ce code.</div>
+      <div v-else-if="!history.length" class="text-center py-10 text-sm" style="color:var(--text-tertiary);">
+        {{ historyQuery ? 'Aucun scan ne correspond à cette recherche.' : 'Aucun scan enregistré pour ce code.' }}
+      </div>
       <div v-else class="space-y-2">
         <div v-for="h in history" :key="h.id" class="glass rounded-xl px-3 py-2.5 flex items-center justify-between gap-3">
           <div class="min-w-0">
-            <p class="text-xs font-semibold truncate">{{ h.action }}</p>
+            <p class="text-xs font-semibold truncate">
+              <span v-if="h.ticketId" class="font-future tracking-wide">{{ h.ticketId }}</span>
+              <span v-else>Ticket non identifié</span>
+              <span v-if="h.ticketLabel" class="font-normal" style="color:var(--text-secondary);"> · {{ h.ticketLabel }}</span>
+            </p>
+            <p class="text-[11px] mt-0.5 truncate" style="color:var(--text-secondary);">
+              <span v-if="h.buyer">Acheteur {{ h.buyer }} · </span>{{ h.matchedVia === 'serial' ? 'code de secours' : h.matchedVia === 'qr' ? 'QR code' : '' }}
+            </p>
             <p class="text-[10px]" style="color:var(--text-tertiary);">{{ formatDate(h.timestamp) }}</p>
           </div>
-          <span class="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full shrink-0" :class="historyBadgeClass(h.meta?.result)">
-            {{ historyResultLabel(h.meta?.result) }}
+          <span class="text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-full shrink-0" :class="historyBadgeClass(h.result)">
+            {{ historyResultLabel(h.result) }}
           </span>
         </div>
       </div>
@@ -138,10 +148,12 @@ const eventTitle = ref('')
 const historyMode = ref(false)
 const historyLoading = ref(false)
 const history = ref([])
+const historyQuery = ref('')
+let historyTimer = null
 
 const HISTORY_LABELS = {
   valid: 'Valide', already_used: 'Deja utilise', invalid: 'Invalide',
-  invalid_code: 'Code invalide', wrong_event: 'Mauvais evenement', void: 'Annule', expired: 'Evenement termine', error: 'Erreur',
+  invalid_code: 'Code invalide', wrong_event: 'Mauvais evenement', void: 'Annule', cancelled: 'Annule par le controleur', expired: 'Evenement termine', error: 'Erreur',
 }
 function historyResultLabel(result) { return HISTORY_LABELS[result] || result || '?' }
 function historyBadgeClass(result) {
@@ -153,11 +165,16 @@ function formatDate(ts) {
   return new Date(ts).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
+function onHistorySearch() {
+  clearTimeout(historyTimer)
+  historyTimer = setTimeout(openHistory, 350)
+}
+
 async function openHistory() {
   historyMode.value = true
   historyLoading.value = true
   try {
-    const data = await getScanHistory(props.code, 1, 20)
+    const data = await getScanHistory(props.code, 1, 50, historyQuery.value.trim())
     history.value = data.ok ? data.items : []
   } catch {
     history.value = []
@@ -168,7 +185,6 @@ async function openHistory() {
 
 let scanner = null
 let paused = false
-let dismissTimer = null
 // La camera decode en continu (fps:10) : un meme QR reste immobile dans le
 // cadre pendant tout l'affichage du resultat (2.2s), donc onDecoded est
 // rappele plusieurs fois pour le MEME code avant que le controleur n'ait
@@ -232,8 +248,7 @@ function recordResult(data, { count = true } = {}) {
     else if (data.result === 'already_used') counts.already_used++
     else counts.rejected++
   }
-  clearTimeout(dismissTimer)
-  dismissTimer = setTimeout(dismissResult, 2200)
+  // Le résultat reste affiché jusqu'à ce que le contrôleur le ferme (bouton « Fermer »).
 }
 
 async function submitManual() {
@@ -318,7 +333,6 @@ function cancelPending() {
 function dismissResult() {
   lastResult.value = null
   paused = false
-  clearTimeout(dismissTimer)
 }
 
 // Bug reel constate : un qrbox fixe {width:240,height:240} n'est carre que si
@@ -401,7 +415,6 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(dismissTimer)
   scanner?.stop().catch(() => {})
 })
 </script>

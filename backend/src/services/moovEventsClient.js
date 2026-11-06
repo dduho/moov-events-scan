@@ -98,7 +98,7 @@ async function getAccessCodeInfo({ code, env }) {
 /**
  * @param {{ code: string, page?: number, pageSize?: number, env?: 'prod'|'test' }} params
  */
-async function getScanHistory({ code, page, pageSize, env }) {
+async function getScanHistory({ code, page, pageSize, q, env }) {
   const secret = process.env.SCAN_SERVICE_SECRET
   if (!secret) throw new Error('SCAN_SERVICE_SECRET non configure')
 
@@ -106,6 +106,7 @@ async function getScanHistory({ code, page, pageSize, env }) {
   url.searchParams.set('code', code)
   if (page) url.searchParams.set('page', page)
   if (pageSize) url.searchParams.set('pageSize', pageSize)
+  if (q) url.searchParams.set('q', String(q).slice(0, 40))
   const res = await fetch(url, { headers: { 'x-scan-secret': secret } })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) throw new Error('moov-events indisponible')

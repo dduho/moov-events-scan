@@ -98,10 +98,10 @@ router.get('/access-code-info', async (req, res) => {
 // activityLogger.js#getScanHistoryForCode cote moov-events) : contrairement
 // aux compteurs de session du frontend, survit a un rechargement de page.
 router.get('/history', async (req, res) => {
-  const { code, page, pageSize, env } = req.query || {}
+  const { code, page, pageSize, q, env } = req.query || {}
   if (!code) return res.status(400).json({ ok: false, reason: 'missing_params' })
   try {
-    const result = await getScanHistory({ code, page, pageSize, env })
+    const result = await getScanHistory({ code, page, pageSize, q, env })
     return res.json(result)
   } catch (err) {
     console.error('[moov-events-scan/history]', err.message)

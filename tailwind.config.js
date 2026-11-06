@@ -9,7 +9,7 @@ export default {
         violet: { DEFAULT: '#8b5cf6', glow: '#c4b5fd' },
       },
       fontFamily: {
-        sans:    ['Inter', 'system-ui', 'sans-serif'],
+        sans:    ['Figtree', 'system-ui', 'sans-serif'],
         display: ['Sora', 'system-ui', 'sans-serif'],
         future:  ['Orbitron', 'system-ui', 'sans-serif'],
       },
