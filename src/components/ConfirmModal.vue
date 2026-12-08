@@ -22,11 +22,11 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-7-6.5-7-11a7 7 0 1 1 14 0c0 4.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>
           </svg>
         </div>
-        <h2 class="font-display text-lg font-bold mb-1" style="color:#f5f5fa;">Confirmer l'entrée ?</h2>
-        <p class="text-sm mb-4" style="color:#9a9db3;">Vérifiez le ticket avant de valider.</p>
+        <h2 class="font-display text-lg font-bold mb-1" style="color:#f5f5fa;">{{ ticket.kind === 'coupon' ? 'Remettre ce lot ?' : "Confirmer l'entrée ?" }}</h2>
+        <p class="text-sm mb-4" style="color:#9a9db3;">{{ ticket.kind === 'coupon' ? 'Vérifiez le lot avant de le remettre.' : 'Vérifiez le ticket avant de valider.' }}</p>
 
         <div class="rounded-2xl p-3.5 text-left mb-5 space-y-0.5" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);">
-          <p class="text-[10px] font-bold uppercase tracking-wider" style="color:#ff7a1a;">{{ ticket.label || 'Ticket' }}</p>
+          <p class="text-[10px] font-bold uppercase tracking-wider" style="color:#ff7a1a;">{{ ticket.label || (ticket.kind === 'coupon' ? 'Lot' : 'Ticket') }}</p>
           <p class="text-sm font-semibold truncate" style="color:#f5f5fa;">{{ ticket.eventTitle }}</p>
           <p v-if="ticket.holderName" class="text-sm font-bold pt-1.5" style="color:#f5f5fa;overflow-wrap:anywhere;">{{ ticket.holderName }}</p>
           <p v-if="ticket.note" class="text-xs font-semibold pt-1" style="color:#ffb066;">{{ ticket.note }}</p>
@@ -38,7 +38,7 @@
             Annuler
           </button>
           <button type="button" class="btn-accent flex-1" :disabled="confirming" @click="$emit('confirm')">
-            {{ confirming ? 'Validation…' : 'Confirmer' }}
+            {{ confirming ? 'Validation…' : ticket.kind === 'coupon' ? 'Lot remis' : 'Confirmer' }}
           </button>
         </div>
       </div>

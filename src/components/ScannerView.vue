@@ -40,12 +40,13 @@
         <div v-for="h in history" :key="h.id" class="glass rounded-xl px-3 py-2.5 flex items-center justify-between gap-3">
           <div class="min-w-0">
             <p class="text-xs font-semibold truncate">
-              <span v-if="h.ticketId" class="font-future tracking-wide">{{ h.ticketId }}</span>
+              <span v-if="h.couponCode" class="font-future tracking-wide">{{ h.couponCode }}</span>
+              <span v-else-if="h.ticketId" class="font-future tracking-wide">{{ h.ticketId }}</span>
               <span v-else>Ticket non identifié</span>
               <span v-if="h.ticketLabel" class="font-normal" style="color:var(--text-secondary);"> · {{ h.ticketLabel }}</span>
             </p>
             <p class="text-[11px] mt-0.5 truncate" style="color:var(--text-secondary);">
-              <span v-if="h.holderName" class="font-semibold">{{ h.holderName }} · </span><span v-if="h.buyer">Acheteur {{ h.buyer }} · </span>{{ h.matchedVia === 'serial' ? 'code de secours' : h.matchedVia === 'qr' ? 'QR code' : '' }}
+              <span v-if="h.holderName" class="font-semibold">{{ h.holderName }} · </span><span v-if="h.buyer">Acheteur {{ h.buyer }} · </span>{{ h.matchedVia === 'serial' ? 'code de secours' : h.matchedVia === 'qr' ? 'QR code' : h.matchedVia === 'coupon' ? 'remise de lot' : '' }}
             </p>
             <p class="text-[10px]" style="color:var(--text-tertiary);">{{ formatDate(h.timestamp) }}</p>
           </div>
@@ -86,23 +87,28 @@
       <template v-else>
         <div class="w-full max-w-sm text-center">
           <p class="text-sm mb-4" style="color:var(--text-secondary);">
-            Entrez le code de secours a 8 chiffres remis au client (achat sans QR, ex. par USSD).
+            Entrez le code de secours à 8 chiffres remis au client (achat sans QR, ex. par USSD), ou le code de retrait d'un lot du jeu concours (ex. BBR-AB12CD).
           </p>
           <form class="space-y-3" @submit.prevent="submitManual">
             <input
               v-model="manualCode"
               type="text"
-              inputmode="numeric"
-              maxlength="9"
-              class="input-glass w-full text-center font-future tracking-[0.25em] text-lg"
+              inputmode="text"
+              autocapitalize="characters"
+              autocomplete="off"
+              maxlength="16"
+              class="input-glass w-full text-center font-future tracking-[0.25em] text-lg uppercase"
               placeholder="0000 0000"
               autofocus
               @input="onManualInput"
             />
-            <button type="submit" class="btn-accent w-full" :disabled="manualCode.replace(/\D/g,'').length !== 8 || manualSubmitting">
-              {{ manualSubmitting ? 'Verification…' : 'Valider le ticket' }}
+            <button type="submit" class="btn-accent w-full" :disabled="!manualKind || manualSubmitting">
+              {{ manualSubmitting ? 'Verification…' : manualKind === 'coupon' ? 'Vérifier le lot' : 'Valider le ticket' }}
             </button>
           </form>
+          <p v-if="manualCode.trim() && !manualKind" class="text-xs mt-3" style="color:var(--text-tertiary);">
+            Code non reconnu : 8 chiffres, ou un code de retrait du type BBR-AB12CD.
+          </p>
           <button type="button" class="btn-ghost text-xs px-4 py-2 mt-4" @click="manualMode = false">
             Revenir au scan camera
           </button>
@@ -133,11 +139,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { Html5Qrcode } from 'html5-qrcode'
 import ResultOverlay from './ResultOverlay.vue'
 import ConfirmModal from './ConfirmModal.vue'
-import { validateScan, validateSerial, cancelScan, getAccessCodeInfo, getScanHistory } from '../services/scan'
+import { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } from '../services/scan'
 import { useTheme } from '../composables/useTheme'
 
 const { isLight, toggleTheme } = useTheme()
@@ -234,7 +240,20 @@ const manualMode = ref(false)
 const manualCode = ref('')
 const manualSubmitting = ref(false)
 
+// Code de secours : 8 chiffres. Code de retrait d'un lot : PREFIXE-6 caracteres (alphabet sans 0, 1, I, O).
+const COUPON_RE = /^[A-Z0-9]{2,8}-[A-HJ-NP-Z2-9]{6}$/
+const manualKind = computed(() => {
+  const raw = manualCode.value.trim().toUpperCase()
+  if (raw.replace(/\D/g, '').length === 8 && /^[\d\s]+$/.test(raw)) return 'serial'
+  return COUPON_RE.test(raw) ? 'coupon' : ''
+})
+
 function onManualInput() {
+  const upper = manualCode.value.toUpperCase()
+  if (/[A-Z-]/.test(upper)) {
+    manualCode.value = upper.replace(/[^A-Z0-9-]/g, '').slice(0, 16)
+    return
+  }
   // Espace tous les 4 chiffres pour la lisibilite, meme convention que
   // l'affichage web du code (voir moov-events/src/components/QrTicket.vue).
   const digits = manualCode.value.replace(/\D/g, '').slice(0, 8)
@@ -252,14 +271,16 @@ function recordResult(data, { count = true } = {}) {
 }
 
 async function submitManual() {
-  const digits = manualCode.value.replace(/\D/g, '')
-  if (digits.length !== 8 || manualSubmitting.value) return
+  const kind = manualKind.value
+  if (!kind || manualSubmitting.value) return
+  const payload = kind === 'coupon' ? manualCode.value.trim().toUpperCase() : manualCode.value.replace(/\D/g, '')
   manualSubmitting.value = true
   scannedCount.value++
   try {
-    const data = await validateSerial(props.code, digits)
+    const data = kind === 'coupon' ? await validateCoupon(props.code, payload) : await validateSerial(props.code, payload)
+    if (kind === 'coupon') data.ticket = data.ticket || { kind: 'coupon' }
     if (data.result === 'pending_confirm') {
-      pendingConfirm.value = { matchedVia: 'serial', payload: digits, ticket: data.ticket }
+      pendingConfirm.value = { matchedVia: kind === 'coupon' ? 'coupon' : 'serial', payload, ticket: data.ticket }
     } else {
       recordResult(data)
     }
@@ -307,7 +328,10 @@ async function confirmPending() {
   try {
     const data = matchedVia === 'serial'
       ? await validateSerial(props.code, payload, true)
-      : await validateScan(props.code, payload, true)
+      : matchedVia === 'coupon'
+        ? await validateCoupon(props.code, payload, true)
+        : await validateScan(props.code, payload, true)
+    if (matchedVia === 'coupon') data.ticket = data.ticket || { kind: 'coupon' }
     lastCode = payload
     lastResultForCode = data.result
     recordResult(data)

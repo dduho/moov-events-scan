@@ -2,7 +2,7 @@
 const express = require('express')
 const router = express.Router()
 
-const { validateScan, validateSerial, cancelScan, getAccessCodeInfo, getScanHistory } = require('../services/moovEventsClient')
+const { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } = require('../services/moovEventsClient')
 const { log, LEVELS, TYPES } = require('../services/activityLogger')
 
 // -- Health check ------------------------------------------------------------
@@ -57,6 +57,29 @@ router.post('/validate-serial', async (req, res) => {
   } catch (err) {
     console.error('[moov-events-scan/validate-serial]', err.message)
     log({ type: TYPES.scan, level: LEVELS.error, action: `Validation par code serie echouee, ${err.message}`,
+      httpStatus: 502, durationMs: Date.now() - start, meta: { code, error: err.message } })
+    return res.status(502).json({ result: 'error', message: 'Service de validation indisponible.' })
+  }
+})
+
+// -- POST /validate-coupon ------------------------------------------------------
+// Remise d'un lot du jeu concours : le controleur saisit le code de retrait.
+router.post('/validate-coupon', async (req, res) => {
+  const start = Date.now()
+  const { code, couponCode, confirm, env } = req.body || {}
+  if (!code || !couponCode) {
+    return res.status(400).json({ result: 'invalid', reason: 'missing_params' })
+  }
+
+  try {
+    const result = await validateCoupon({ code, couponCode, confirm, env })
+    log({ type: TYPES.scan, level: result.result === 'valid' ? LEVELS.success : LEVELS.warning,
+      action: `Remise de lot proxiee, resultat=${result.result}`, httpStatus: 200,
+      durationMs: Date.now() - start, meta: { code, result: result.result } })
+    return res.json(result)
+  } catch (err) {
+    console.error('[moov-events-scan/validate-coupon]', err.message)
+    log({ type: TYPES.scan, level: LEVELS.error, action: `Remise de lot proxiee echouee, ${err.message}`,
       httpStatus: 502, durationMs: Date.now() - start, meta: { code, error: err.message } })
     return res.status(502).json({ result: 'error', message: 'Service de validation indisponible.' })
   }

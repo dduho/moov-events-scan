@@ -59,6 +59,27 @@ async function validateSerial({ code, serialCode, confirm, env }) {
 }
 
 /**
+ * Remise d'un lot du jeu concours par son code de retrait (meme flux en deux
+ * temps que les tickets : apercu, puis confirm:true).
+ * @param {{ code: string, couponCode: string, confirm?: boolean, env?: 'prod'|'test' }} params
+ */
+async function validateCoupon({ code, couponCode, confirm, env }) {
+  const secret = process.env.SCAN_SERVICE_SECRET
+  if (!secret) throw new Error('SCAN_SERVICE_SECRET non configure')
+
+  const res = await fetch(`${baseUrlFor(env)}/internal/scan/validate-coupon`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-scan-secret': secret },
+    body: JSON.stringify({ code, couponCode, confirm: !!confirm }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (res.status >= 500) {
+    throw new Error(data.result === 'error' ? 'moov-events indisponible' : `HTTP ${res.status}`)
+  }
+  return data
+}
+
+/**
  * Le controleur a annule la confirmation (ticket propose par erreur, mauvaise
  * manipulation...) : rien n'a jamais ete consomme, simple trace d'audit.
  * @param {{ code: string, ticket?: object, env?: 'prod'|'test' }} params
@@ -113,4 +134,4 @@ async function getScanHistory({ code, page, pageSize, q, env }) {
   return data
 }
 
-module.exports = { validateScan, validateSerial, cancelScan, getAccessCodeInfo, getScanHistory }
+module.exports = { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory }

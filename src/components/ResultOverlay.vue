@@ -18,7 +18,7 @@
           </svg>
         </div>
         <h2 class="font-display text-lg font-bold mb-1" style="color:#f5f5fa;">{{ title }}</h2>
-        <p class="text-sm" style="color:#9a9db3;">{{ config.subtitle }}</p>
+        <p class="text-sm" style="color:#9a9db3;">{{ subtitle }}</p>
         <p v-if="ticket?.label" class="text-xs mt-3 font-future tracking-wide" style="color:#6b6e85;">
           {{ ticket.label }} · {{ ticket.eventTitle }}
         </p>
@@ -60,10 +60,17 @@ const config = computed(() => CONFIGS[props.result] || CONFIGS.error)
 // explicite - directement identifiable a l'oral entre le controleur et
 // l'entree, plutot qu'un libelle generique qui ne distingue pas les tickets.
 const title = computed(() => {
+  if (props.ticket?.kind === 'coupon') {
+    return { valid: 'Lot remis', already_used: 'Lot déjà remis', invalid: 'Code de retrait invalide', void: 'Code annulé' }[props.result] || config.value.title
+  }
   if (props.result === 'valid' && props.ticket?.id) {
     return `Ticket ${props.ticket.id.slice(0, 8).toUpperCase()} validé avec succès`
   }
   return config.value.title
+})
+const subtitle = computed(() => {
+  if (props.ticket?.kind !== 'coupon') return config.value.subtitle
+  return { valid: 'Remise enregistrée.', already_used: 'Ce lot a déjà été remis.', invalid: 'Ce code ne correspond à aucun lot.', void: 'Ce code n’est plus valable.', wrong_event: 'Ce lot appartient à un autre événement.' }[props.result] || config.value.subtitle
 })
 const borderStyle = computed(() => ({ border: `1px solid ${config.value.border}`, boxShadow: `0 0 40px -8px ${config.value.border}` }))
 const iconBg = computed(() => ({ background: config.value.bg }))

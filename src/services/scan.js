@@ -69,6 +69,22 @@ export async function validateSerial(code, serialCode, confirm = false) {
 }
 
 /**
+ * Remise d'un lot du jeu concours par son code de retrait (ex. BBR-AB12CD).
+ * Meme flux de confirmation en deux temps que validateScan.
+ * @returns {Promise<{ result: string, ticket?: object }>}
+ */
+export async function validateCoupon(code, couponCode, confirm = false) {
+  const res = await fetch(`${BASE_URL}/validate-coupon`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, couponCode, confirm, env: ENV }),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (res.status >= 500) throw new Error('Service de validation indisponible.')
+  return data
+}
+
+/**
  * Le controleur a annule la confirmation (mauvais ticket, erreur de
  * manipulation...) : rien n'a jamais ete consomme, simple trace d'audit.
  * Best-effort : une erreur reseau ici ne doit jamais bloquer le controleur.
