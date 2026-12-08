@@ -133,8 +133,11 @@
       </div>
     </div>
 
-    <ConfirmModal :ticket="pendingConfirm?.ticket" :confirming="confirming" @confirm="confirmPending" @cancel="cancelPending" />
-    <ResultOverlay :result="lastResult?.result" :ticket="lastResult?.ticket" @dismiss="dismissResult(true)" />
+    <ConfirmModal :ticket="isCoupon(pendingConfirm?.ticket) ? null : pendingConfirm?.ticket" :confirming="confirming" @confirm="confirmPending" @cancel="cancelPending" />
+    <ResultOverlay :result="isCoupon(lastResult?.ticket) ? '' : lastResult?.result" :ticket="lastResult?.ticket" @dismiss="dismissResult(true)" />
+    <!-- Prize handover has its own screens -->
+    <PrizeConfirm :ticket="isCoupon(pendingConfirm?.ticket) ? pendingConfirm.ticket : null" :confirming="confirming" @confirm="confirmPending" @cancel="cancelPending" />
+    <PrizeResult :result="isCoupon(lastResult?.ticket) ? lastResult.result : ''" :ticket="lastResult?.ticket" :consumed-at="lastResult?.consumedAt || ''" @dismiss="dismissResult(true)" />
   </div>
 </template>
 
@@ -143,6 +146,8 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } 
 import { Html5Qrcode } from 'html5-qrcode'
 import ResultOverlay from './ResultOverlay.vue'
 import ConfirmModal from './ConfirmModal.vue'
+import PrizeConfirm from './PrizeConfirm.vue'
+import PrizeResult from './PrizeResult.vue'
 import { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } from '../services/scan'
 import { useTheme } from '../composables/useTheme'
 
@@ -151,6 +156,7 @@ const props = defineProps({ code: { type: String, required: true } })
 defineEmits(['logout'])
 
 const eventTitle = ref('')
+const isCoupon = (ticket) => ticket?.kind === 'coupon'
 const historyMode = ref(false)
 const historyLoading = ref(false)
 const history = ref([])
