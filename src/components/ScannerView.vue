@@ -74,7 +74,7 @@
           <div v-if="cameraActive" class="scan-line"></div>
         </div>
         <p v-if="cameraActive" class="text-xs mt-5 text-center max-w-xs" style="color:var(--text-secondary);">
-          Cadrez le QR code du ticket dans la zone.
+          Cadrez le QR code du ticket ou du lot à remettre.
         </p>
         <button type="button" class="btn-accent text-sm px-6 py-2.5 mt-5" @click="toggleCamera">
           {{ cameraActive ? 'Fermer le scanner' : 'Ouvrir le scanner' }}
@@ -303,13 +303,18 @@ async function onDecoded(decodedText) {
   paused = true
   scannedCount.value++
 
+  // Un QR de lot contient directement le code de retrait (ex. BBR-AB12CD).
+  const couponCode = decodedText.trim().toUpperCase()
+  const isPrize = COUPON_RE.test(couponCode)
+
   try {
-    const data = await validateScan(props.code, decodedText)
+    const data = isPrize ? await validateCoupon(props.code, couponCode) : await validateScan(props.code, decodedText)
+    if (isPrize) data.ticket = data.ticket || { kind: 'coupon' }
     if (data.result === 'pending_confirm') {
       // Reste `paused` : la camera continue de tourner mais on ignore les
       // frames suivantes tant que le controleur n'a pas tranche (confirmer
       // ou annuler), voir confirmPending()/cancelPending() ci-dessous.
-      pendingConfirm.value = { matchedVia: 'qr', payload: decodedText, ticket: data.ticket }
+      pendingConfirm.value = { matchedVia: isPrize ? 'coupon' : 'qr', payload: isPrize ? couponCode : decodedText, ticket: data.ticket }
       return
     }
     const isRepeat = decodedText === lastCode && data.result === lastResultForCode
