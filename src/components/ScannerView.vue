@@ -11,7 +11,7 @@
         <button type="button"
           class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 active:scale-90"
           style="color:var(--text-secondary);"
-          :title="isLight ? 'Passer en theme sombre' : 'Passer en theme clair'"
+          :title="isLight ? 'Passer en thème sombre' : 'Passer en thème clair'"
           @click="toggleTheme"
         >
           <svg v-if="isLight" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -114,14 +114,14 @@
               @input="onManualInput"
             />
             <button type="submit" class="btn-accent w-full" :disabled="!manualKind || manualSubmitting">
-              {{ manualSubmitting ? 'Verification…' : manualKind === 'coupon' ? 'Vérifier le lot' : 'Valider le ticket' }}
+              {{ manualSubmitting ? 'Vérification…' : manualKind === 'coupon' ? 'Vérifier le lot' : 'Valider le ticket' }}
             </button>
           </form>
           <p v-if="manualCode.trim() && !manualKind" class="text-xs mt-3" style="color:var(--text-tertiary);">
             Code non reconnu : 8 chiffres, ou un code de retrait du type BBR-AB12CD.
           </p>
           <button type="button" class="btn-ghost text-xs px-4 py-2 mt-4" @click="manualMode = false">
-            Revenir au scan camera
+            Revenir au scan caméra
           </button>
         </div>
       </template>
@@ -134,12 +134,12 @@
         <div class="w-px h-8" style="background:var(--border);"></div>
         <div>
           <p class="font-future text-lg font-bold text-amber-400">{{ counts.already_used }}</p>
-          <p class="text-[10px] uppercase tracking-wide" style="color:var(--text-tertiary);">Deja utilises</p>
+          <p class="text-[10px] uppercase tracking-wide" style="color:var(--text-tertiary);">Déjà utilisés</p>
         </div>
         <div class="w-px h-8" style="background:var(--border);"></div>
         <div>
           <p class="font-future text-lg font-bold text-red-400">{{ counts.rejected }}</p>
-          <p class="text-[10px] uppercase tracking-wide" style="color:var(--text-tertiary);">Rejetes</p>
+          <p class="text-[10px] uppercase tracking-wide" style="color:var(--text-tertiary);">Rejetés</p>
         </div>
       </div>
     </div>
@@ -176,8 +176,8 @@ const historyQuery = ref('')
 let historyTimer = null
 
 const HISTORY_LABELS = {
-  valid: 'Valide', already_used: 'Deja utilise', invalid: 'Invalide',
-  invalid_code: 'Code invalide', wrong_event: 'Mauvais evenement', void: 'Annule', cancelled: 'Annule par le controleur', expired: 'Evenement termine', error: 'Erreur',
+  valid: 'Valide', already_used: 'Déjà utilisé', invalid: 'Invalide',
+  invalid_code: 'Code invalide', wrong_event: 'Mauvais événement', void: 'Annulé', cancelled: 'Annulé par le contrôleur', expired: 'Événement terminé', error: 'Erreur',
 }
 function historyResultLabel(result) { return HISTORY_LABELS[result] || result || '?' }
 function historyBadgeClass(result) {

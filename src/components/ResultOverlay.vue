@@ -44,14 +44,14 @@ const props = defineProps({
 defineEmits(['dismiss'])
 
 const CONFIGS = {
-  valid:        { icon: 'check', color: '#22c55e', border: 'rgba(34,197,94,0.4)', bg: 'rgba(34,197,94,0.15)', title: 'Ticket valide', subtitle: 'Entree autorisee.' },
-  already_used: { icon: 'clock', color: '#f59e0b', border: 'rgba(245,158,11,0.4)', bg: 'rgba(245,158,11,0.15)', title: 'Deja utilise', subtitle: 'Ce ticket a deja ete scanne.' },
-  invalid:      { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'QR invalide', subtitle: 'Ce code ne correspond a aucun ticket.' },
-  invalid_code: { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Code d\'acces invalide', subtitle: 'Ce code a ete revoque ou n\'existe pas.' },
-  wrong_event:  { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Mauvais evenement', subtitle: 'Ce ticket appartient a un autre evenement.' },
-  void:         { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Ticket annule', subtitle: 'Ce ticket n\'est plus valable.' },
-  expired:      { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Evenement termine', subtitle: 'Cet evenement est termine, ce ticket n\'est plus scannable.' },
-  error:        { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Erreur', subtitle: 'Reessayez dans un instant.' },
+  valid:        { icon: 'check', color: '#22c55e', border: 'rgba(34,197,94,0.4)', bg: 'rgba(34,197,94,0.15)', title: 'Ticket valide', subtitle: 'Entrée autorisée.' },
+  already_used: { icon: 'clock', color: '#f59e0b', border: 'rgba(245,158,11,0.4)', bg: 'rgba(245,158,11,0.15)', title: 'Déjà utilisé', subtitle: 'Ce ticket a déjà été scanné.' },
+  invalid:      { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'QR invalide', subtitle: 'Ce code ne correspond à aucun ticket.' },
+  invalid_code: { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Code d\'accès invalide', subtitle: 'Ce code a été révoqué ou n\'existe pas.' },
+  wrong_event:  { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Mauvais événement', subtitle: 'Ce ticket appartient à un autre événement.' },
+  void:         { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Ticket annulé', subtitle: 'Ce ticket n\'est plus valable.' },
+  expired:      { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Événement terminé', subtitle: 'Cet événement est terminé, ce ticket n\'est plus scannable.' },
+  error:        { icon: 'cross', color: '#ef4444', border: 'rgba(239,68,68,0.4)', bg: 'rgba(239,68,68,0.15)', title: 'Erreur', subtitle: 'Réessayez dans un instant.' },
 }
 
 const config = computed(() => CONFIGS[props.result] || CONFIGS.error)

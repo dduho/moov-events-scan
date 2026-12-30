@@ -3,7 +3,7 @@
     <button type="button"
       class="fixed top-3 right-3 z-20 w-10 h-10 rounded-xl glass flex items-center justify-center transition-transform duration-200 active:scale-90"
       style="color:var(--text-secondary);"
-      :title="isLight ? 'Passer en theme sombre' : 'Passer en theme clair'"
+      :title="isLight ? 'Passer en thème sombre' : 'Passer en thème clair'"
       @click="toggleTheme"
     >
       <svg v-if="isLight" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -23,7 +23,7 @@
     </div>
     <h1 class="font-display text-2xl font-extrabold mb-1.5">Moov Events <span class="text-accent">Scan</span></h1>
     <p class="text-sm max-w-xs mb-8" style="color:var(--text-secondary);">
-      Entrez le code d'acces remis pour cet evenement.
+      Entrez le code d'accès remis pour cet événement.
     </p>
 
     <form class="w-full max-w-xs space-y-3" @submit.prevent="submit">
@@ -38,7 +38,7 @@
       />
       <p v-if="error" class="text-xs text-red-400">{{ error }}</p>
       <button type="submit" class="btn-accent w-full" :disabled="!code || checking">
-        {{ checking ? 'Vérification…' : 'Demarrer le scan' }}
+        {{ checking ? 'Vérification…' : 'Démarrer le scan' }}
       </button>
     </form>
   </div>
