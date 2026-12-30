@@ -33,11 +33,11 @@
         </div>
 
         <div class="flex gap-2">
-          <button type="button" class="flex-1" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);color:#f5f5fa;border-radius:1rem;padding:0.9rem 1.5rem;font-weight:600;"
+          <button type="button" class="flex-1" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.09);color:#f5f5fa;border-radius:1rem;padding:0.9rem 0.75rem;font-weight:600;"
                   :disabled="confirming" @click="$emit('cancel')">
             Annuler
           </button>
-          <button type="button" class="btn-accent flex-1" :disabled="confirming" @click="$emit('confirm')">
+          <button type="button" class="btn-accent !px-3 min-w-0 flex-1" :disabled="confirming" @click="$emit('confirm')">
             {{ confirming ? 'Validation…' : 'Confirmer' }}
           </button>
         </div>

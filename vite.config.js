@@ -7,5 +7,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: mode === 'test' ? 'dist-test' : 'dist-prod',
     minify: mode !== 'test',
+    // The decoder travels inside the script: network filters may refuse .wasm files.
+    assetsInlineLimit: (file) => (file.endsWith('.wasm') ? true : undefined),
   },
 }))

@@ -19,7 +19,7 @@ moov-events-scan/
 │       ├── routes/
 │       │   └── scan.js      : connexion par code d'accès + validation/consommation d'un ticket
 │       └── services/
-├── src/                      ← Frontend Vue 3 + Vite (scan caméra `html5-qrcode`)
+├── src/                      ← Frontend Vue 3 + Vite (scan caméra `zxing-wasm`)
 └── package.json
 ```
 

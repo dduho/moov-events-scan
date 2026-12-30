@@ -1,15 +1,13 @@
 <template>
   <div class="min-h-dvh flex flex-col relative z-10">
-    <header class="glass mx-3 mt-3 rounded-2xl px-4 py-3 flex items-center justify-between">
-      <div class="min-w-0">
-        <p class="font-display font-bold text-sm truncate">{{ eventTitle || `Code ${code}` }}</p>
-        <p class="text-[11px]" style="color:var(--text-tertiary);">
-          {{ eventTitle ? `Code ${code} · ` : '' }}{{ scannedCount }} scan(s) cette session
-        </p>
-      </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" class="btn-ghost text-xs px-3 py-2" @click="openHistory">Historique</button>
-        <button type="button" class="btn-ghost text-xs px-3 py-2" @click="$emit('logout')">Changer</button>
+    <header class="glass mx-3 mt-3 rounded-2xl px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <p class="font-display font-bold text-base leading-tight truncate">{{ eventTitle || `Code ${code}` }}</p>
+          <p class="text-xs mt-0.5 truncate" style="color:var(--text-secondary);">
+            {{ eventTitle ? `Code ${code} · ` : '' }}{{ scannedCount }} scan{{ scannedCount > 1 ? 's' : '' }}
+          </p>
+        </div>
         <button type="button"
           class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 active:scale-90"
           style="color:var(--text-secondary);"
@@ -24,6 +22,10 @@
             <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/>
           </svg>
         </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-3">
+        <button type="button" class="btn-ghost btn-compact" @click="openHistory">Historique</button>
+        <button type="button" class="btn-ghost btn-compact" @click="$emit('logout')">Changer de code</button>
       </div>
     </header>
 
@@ -63,18 +65,27 @@
     <div v-else class="flex-1 flex flex-col items-center justify-center px-5 py-6">
       <template v-if="!manualMode">
         <div class="scan-frame w-full max-w-sm aspect-square relative">
-          <div v-if="cameraActive" id="qr-reader" class="w-full h-full"></div>
+          <video v-if="cameraActive" ref="videoEl" class="w-full h-full object-cover bg-black" autoplay muted playsinline></video>
           <div v-else class="w-full h-full flex flex-col items-center justify-center gap-3 px-6 text-center" style="color:var(--text-tertiary);">
             <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h2l1.5-2h7L17 5h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/>
               <circle cx="12" cy="13" r="3.5"/>
             </svg>
-            <p class="text-xs">Scanner fermé</p>
+            <p class="text-xs" :class="cameraError ? 'text-red-400' : ''" role="status">{{ cameraError || 'Scanner fermé' }}</p>
           </div>
-          <div v-if="cameraActive" class="scan-line"></div>
+          <template v-if="cameraActive">
+            <div class="scan-target"><i></i><i></i><i></i><i></i></div>
+            <div class="scan-line"></div>
+          </template>
+        </div>
+        <div v-if="cameraActive && (torchAvailable || cameras.length > 1)" class="flex gap-2 mt-3">
+          <button v-if="torchAvailable" type="button" class="btn-ghost btn-compact" :aria-pressed="torchOn" @click="toggleTorch">
+            {{ torchOn ? 'Éteindre la lampe' : 'Allumer la lampe' }}
+          </button>
+          <button v-if="cameras.length > 1" type="button" class="btn-ghost btn-compact" @click="switchCamera">Changer de caméra</button>
         </div>
         <p v-if="cameraActive" class="text-xs mt-5 text-center max-w-xs" style="color:var(--text-secondary);">
-          Cadrez le QR code du ticket ou du lot à remettre.
+          Placez le QR code dans le carré. S'il est flou, éloignez un peu le téléphone.
         </p>
         <button type="button" class="btn-accent text-sm px-6 py-2.5 mt-5" @click="toggleCamera">
           {{ cameraActive ? 'Fermer le scanner' : 'Ouvrir le scanner' }}
@@ -142,14 +153,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
-import { Html5Qrcode } from 'html5-qrcode'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import ResultOverlay from './ResultOverlay.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import PrizeConfirm from './PrizeConfirm.vue'
 import PrizeResult from './PrizeResult.vue'
 import { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } from '../services/scan'
 import { useTheme } from '../composables/useTheme'
+import { useQrCamera } from '../composables/useQrCamera'
+import { getDecoder } from '../services/qrDecoder'
 
 const { isLight, toggleTheme } = useTheme()
 const props = defineProps({ code: { type: String, required: true } })
@@ -195,7 +207,6 @@ async function openHistory() {
   }
 }
 
-let scanner = null
 let paused = false
 // La camera decode en continu (fps:10) : un meme QR reste immobile dans le
 // cadre pendant tout l'affichage du resultat (2.2s), donc onDecoded est
@@ -230,11 +241,19 @@ const confirming = ref(false)
 // elle etait actives avant l'interruption.
 const cameraActive = ref(false)
 
+const videoEl = ref(null)
+const {
+  start: startCamera, stop: stopCamera, error: cameraError,
+  cameras, switchCamera, torchAvailable, torchOn, toggleTorch,
+} = useQrCamera(videoEl, onDecoded)
+
+// A camera that cannot open brings back the closed state, with the reason.
+watch(cameraError, (message) => { if (message) cameraActive.value = false })
+
 async function toggleCamera() {
   if (cameraActive.value) {
+    stopCamera()
     cameraActive.value = false
-    await scanner?.stop().catch(() => {})
-    scanner = null
   } else {
     cameraActive.value = true
     await nextTick()
@@ -370,62 +389,12 @@ function dismissResult() {
   paused = false
 }
 
-// Bug reel constate : un qrbox fixe {width:240,height:240} n'est carre que si
-// le flux video l'est aussi. html5-qrcode le redimensionne pour tenir dans le
-// viewfinder reel (souvent large/paysage, quelle que soit sa presentation CSS
-// via aspect-square), produisant un rectangle plutot qu'un carre alors que le
-// QR lui-meme est toujours carre. Une fonction qrbox (recalculee a partir des
-// dimensions REELLES du viewfinder au demarrage) garantit un carre quel que
-// soit le telephone/l'orientation.
-function squareQrbox(viewfinderWidth, viewfinderHeight) {
-  const minEdge = Math.min(viewfinderWidth, viewfinderHeight)
-  const size = Math.floor(minEdge * 0.7)
-  return { width: size, height: size }
-}
-
-async function startCamera() {
-  scanner = new Html5Qrcode('qr-reader')
-  try {
-    await scanner.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: squareQrbox },
-      onDecoded,
-      () => {}, // echec de decodage par frame, normal en continu, ignore
-    )
-    applyZoomIfAvailable()
-  } catch (err) {
-    console.error('[scanner] impossible de demarrer la camera', err)
-  }
-}
-
-// Bug reel constate : sur les telephones a plusieurs objectifs arriere,
-// facingMode:'environment' seul choisit parfois l'ultra grand-angle (image
-// trop dezoomee, QR minuscule dans le cadre). Le zoom optique n'est pas
-// pilotable depuis le web, mais un zoom numerique via la contrainte MediaTrack
-// standard "zoom" (supportee par la plupart des Android/Chrome, absente sur
-// iOS Safari, d'ou le garde-fou capabilities.zoom) recadre l'image de facon
-// equivalente pour la lecture du QR. Best-effort, jamais bloquant si absent.
-function applyZoomIfAvailable() {
-  try {
-    const capabilities = scanner?.getRunningTrackCapabilities?.()
-    if (!capabilities?.zoom) return
-    const desired = Math.min(2, capabilities.zoom.max ?? 1)
-    if (desired > (capabilities.zoom.min ?? 1)) {
-      scanner.applyVideoConstraints({ advanced: [{ zoom: desired }] })
-    }
-  } catch (err) {
-    console.error('[scanner] zoom non applique', err)
-  }
-}
-
 // La camera est coupee pendant la saisie manuelle ou l'affichage de
-// l'historique (le <div id="qr-reader"> disparait du DOM via v-if,
-// html5-qrcode ne peut pas continuer a filmer un element demonte) et
+// l'historique (la video disparait du DOM via v-if) et
 // redemarree au retour a l'ecran de scan.
 watch(manualMode, async (isManual) => {
   if (isManual) {
-    await scanner?.stop().catch(() => {})
-    scanner = null
+    stopCamera()
   } else if (!historyMode.value && cameraActive.value) {
     await nextTick()
     await startCamera()
@@ -434,8 +403,7 @@ watch(manualMode, async (isManual) => {
 
 watch(historyMode, async (isHistory) => {
   if (isHistory) {
-    await scanner?.stop().catch(() => {})
-    scanner = null
+    stopCamera()
   } else if (!manualMode.value && cameraActive.value) {
     await nextTick()
     await startCamera()
@@ -443,13 +411,10 @@ watch(historyMode, async (isHistory) => {
 })
 
 onMounted(async () => {
+  getDecoder().catch(() => {}) // loaded ahead of the first scan
   try {
     const info = await getAccessCodeInfo(props.code)
     if (info.ok) eventTitle.value = info.eventTitle || ''
   } catch { /* best-effort, garde le code brut en fallback */ }
-})
-
-onBeforeUnmount(() => {
-  scanner?.stop().catch(() => {})
 })
 </script>
