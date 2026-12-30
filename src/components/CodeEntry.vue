@@ -36,7 +36,7 @@
         autofocus
         @input="error = ''"
       />
-      <p v-if="error" class="text-xs text-red-400">{{ error }}</p>
+      <p v-if="error" class="text-xs text-red-400" role="alert">{{ error }}</p>
       <button type="submit" class="btn-accent w-full" :disabled="!code || checking">
         {{ checking ? 'Vérification…' : 'Démarrer le scan' }}
       </button>
@@ -47,16 +47,17 @@
 <script setup>
 import { ref } from 'vue'
 import { useTheme } from '../composables/useTheme'
-import { getAccessCodeInfo } from '../services/scan'
+import { openSession, SESSION_ERRORS } from '../services/scan'
 
 const { isLight, toggleTheme } = useTheme()
+const props = defineProps({ notice: { type: String, default: '' } })
 const emit = defineEmits(['connected'])
 const code = ref('')
 const checking = ref(false)
-const error = ref('')
+const error = ref(props.notice)
 
 // Bug reel constate : n'importe quel code tape ouvrait le scanner, la
-// validation reelle (getAccessCodeInfo, avec le bon environnement test/prod
+// validation reelle (openSession, avec le bon environnement test/prod
 // deja porte par le service) n'intervenait qu'au premier scan. Un code
 // inconnu doit etre rejete ICI, avant meme d'entrer dans l'ecran de scan.
 async function submit() {
@@ -65,9 +66,9 @@ async function submit() {
   checking.value = true
   error.value = ''
   try {
-    const info = await getAccessCodeInfo(value)
-    if (!info.ok) {
-      error.value = 'Code d\'accès invalide ou expiré.'
+    const session = await openSession(value)
+    if (!session.ok) {
+      error.value = SESSION_ERRORS[session.reason] || SESSION_ERRORS.invalid
       return
     }
     emit('connected', value)

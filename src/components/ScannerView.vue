@@ -25,7 +25,7 @@
       </div>
       <div class="grid grid-cols-2 gap-2 mt-3">
         <button type="button" class="btn-ghost btn-compact" @click="openHistory">Historique</button>
-        <button type="button" class="btn-ghost btn-compact" @click="$emit('logout')">Changer de code</button>
+        <button type="button" class="btn-ghost btn-compact" @click="logout()">Déconnexion</button>
       </div>
     </header>
 
@@ -153,19 +153,19 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import ResultOverlay from './ResultOverlay.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import PrizeConfirm from './PrizeConfirm.vue'
 import PrizeResult from './PrizeResult.vue'
-import { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } from '../services/scan'
+import { validateScan, validateSerial, validateCoupon, cancelScan, openSession, closeSession, getScanHistory, SESSION_ERRORS } from '../services/scan'
 import { useTheme } from '../composables/useTheme'
 import { useQrCamera } from '../composables/useQrCamera'
 import { getDecoder } from '../services/qrDecoder'
 
 const { isLight, toggleTheme } = useTheme()
 const props = defineProps({ code: { type: String, required: true } })
-defineEmits(['logout'])
+const emit = defineEmits(['logout'])
 
 const eventTitle = ref('')
 const isCoupon = (ticket) => ticket?.kind === 'coupon'
@@ -208,21 +208,39 @@ async function openHistory() {
 }
 
 let paused = false
-// La camera decode en continu (fps:10) : un meme QR reste immobile dans le
-// cadre pendant tout l'affichage du resultat (2.2s), donc onDecoded est
-// rappele plusieurs fois pour le MEME code avant que le controleur n'ait
-// bouge le telephone. On revalide bien a chaque fois (le ticket peut avoir
-// change d'etat entre deux scans, ex. valide -> deja_utilise si quelqu'un
-// d'autre l'a scanne entre-temps), mais on ne recompte dans les compteurs
-// (Valides/Deja utilises/Rejetes) que lorsque le RESULTAT differe du dernier
-// scan de ce meme code : un ticket deja_utilise reste deja_utilise a chaque
-// nouvelle image, ca ne doit pas incrementer le compteur a chaque frame.
-let lastCode = null
-let lastResultForCode = null
 
 const lastResult = ref(null)
-const scannedCount = ref(0)
+// Counters of the access code, kept by the server: they survive a logout or a change of phone.
 const counts = reactive({ valid: 0, already_used: 0, rejected: 0 })
+const scannedCount = computed(() => counts.valid + counts.already_used + counts.rejected)
+
+// The code may have been revoked or taken by another phone in the meantime.
+const SESSION_CHECK_MS = 60 * 1000
+let sessionTimer = null
+let sessionCheck = Promise.resolve() // checks run one after the other, so an older answer never wins
+let leaving = false
+function checkSession() {
+  sessionCheck = sessionCheck.then(async () => {
+    if (leaving) return
+    try {
+      const session = await openSession(props.code)
+      if (leaving) return
+      if (!session.ok) return logout(session.reason)
+      eventTitle.value = session.eventTitle || ''
+      if (session.counts) Object.assign(counts, session.counts)
+    } catch { /* network cut: keep scanning, checked again later */ }
+  })
+  return sessionCheck
+}
+function logout(reason = '') {
+  if (leaving) return
+  leaving = true
+  clearInterval(sessionTimer)
+  // After any check still in flight, which would take the code back.
+  if (!reason) sessionCheck.then(() => closeSession(props.code))
+  emit('logout', SESSION_ERRORS[reason] || '')
+}
+const onVisible = () => { if (!document.hidden) checkSession() }
 
 // Demande explicite : ne jamais valider un ticket directement au scan, pour
 // eviter qu'une simple erreur de manipulation (mauvais ticket, scan
@@ -285,13 +303,11 @@ function onManualInput() {
   manualCode.value = digits.replace(/(\d{4})(?=\d)/, '$1 ')
 }
 
-function recordResult(data, { count = true } = {}) {
+function recordResult(data) {
+  if (data.result === 'code_busy') return logout('busy')
+  if (data.result === 'invalid_code') return logout('invalid')
   lastResult.value = data
-  if (count) {
-    if (data.result === 'valid') counts.valid++
-    else if (data.result === 'already_used') counts.already_used++
-    else counts.rejected++
-  }
+  if (data.result !== 'error') checkSession() // refreshes the counters
   // Le résultat reste affiché jusqu'à ce que le contrôleur le ferme (bouton « Fermer »).
 }
 
@@ -300,7 +316,6 @@ async function submitManual() {
   if (!kind || manualSubmitting.value) return
   const payload = kind === 'coupon' ? manualCode.value.trim().toUpperCase() : manualCode.value.replace(/\D/g, '')
   manualSubmitting.value = true
-  scannedCount.value++
   try {
     const data = kind === 'coupon' ? await validateCoupon(props.code, payload) : await validateSerial(props.code, payload)
     if (kind === 'coupon') data.ticket = data.ticket || { kind: 'coupon' }
@@ -320,7 +335,6 @@ async function submitManual() {
 async function onDecoded(decodedText) {
   if (paused) return
   paused = true
-  scannedCount.value++
 
   // Un QR de lot contient directement le code de retrait (ex. BBR-AB12CD).
   const couponCode = decodedText.trim().toUpperCase()
@@ -336,14 +350,9 @@ async function onDecoded(decodedText) {
       pendingConfirm.value = { matchedVia: isPrize ? 'coupon' : 'qr', payload: isPrize ? couponCode : decodedText, ticket: data.ticket }
       return
     }
-    const isRepeat = decodedText === lastCode && data.result === lastResultForCode
-    lastCode = decodedText
-    lastResultForCode = data.result
-    recordResult(data, { count: !isRepeat })
+    recordResult(data)
   } catch {
-    recordResult({ result: 'error' }, { count: decodedText !== lastCode || lastResultForCode !== 'error' })
-    lastCode = decodedText
-    lastResultForCode = 'error'
+    recordResult({ result: 'error' })
   }
 }
 
@@ -362,8 +371,6 @@ async function confirmPending() {
         ? await validateCoupon(props.code, payload, true)
         : await validateScan(props.code, payload, true)
     if (matchedVia === 'coupon') data.ticket = data.ticket || { kind: 'coupon' }
-    lastCode = payload
-    lastResultForCode = data.result
     recordResult(data)
   } catch {
     recordResult({ result: 'error' })
@@ -412,9 +419,13 @@ watch(historyMode, async (isHistory) => {
 
 onMounted(async () => {
   getDecoder().catch(() => {}) // loaded ahead of the first scan
-  try {
-    const info = await getAccessCodeInfo(props.code)
-    if (info.ok) eventTitle.value = info.eventTitle || ''
-  } catch { /* best-effort, garde le code brut en fallback */ }
+  document.addEventListener('visibilitychange', onVisible)
+  sessionTimer = setInterval(checkSession, SESSION_CHECK_MS)
+  await checkSession()
+})
+
+onBeforeUnmount(() => {
+  clearInterval(sessionTimer)
+  document.removeEventListener('visibilitychange', onVisible)
 })
 </script>

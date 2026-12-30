@@ -2,7 +2,7 @@
 const express = require('express')
 const router = express.Router()
 
-const { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } = require('../services/moovEventsClient')
+const { scanSession, validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory } = require('../services/moovEventsClient')
 const { log, LEVELS, TYPES } = require('../services/activityLogger')
 
 // -- Health check ------------------------------------------------------------
@@ -19,13 +19,13 @@ router.get('/health', (_req, res) => {
 // passe, le code est saisi une fois a la connexion et renvoye a chaque scan.
 router.post('/validate', async (req, res) => {
   const start = Date.now()
-  const { code, payload, confirm, env } = req.body || {}
+  const { code, payload, confirm, deviceId, env } = req.body || {}
   if (!code || !payload) {
     return res.status(400).json({ result: 'invalid', reason: 'missing_params' })
   }
 
   try {
-    const result = await validateScan({ code, payload, confirm, env })
+    const result = await validateScan({ code, payload, confirm, deviceId, env })
     log({ type: TYPES.scan, level: result.result === 'valid' ? LEVELS.success : LEVELS.warning,
       action: `Scan proxie, resultat=${result.result}`, httpStatus: 200,
       durationMs: Date.now() - start, meta: { code, result: result.result } })
@@ -43,13 +43,13 @@ router.post('/validate', async (req, res) => {
 // chiffres du ticket (achat USSD, ou QR illisible/perdu).
 router.post('/validate-serial', async (req, res) => {
   const start = Date.now()
-  const { code, serialCode, confirm, env } = req.body || {}
+  const { code, serialCode, confirm, deviceId, env } = req.body || {}
   if (!code || !serialCode) {
     return res.status(400).json({ result: 'invalid', reason: 'missing_params' })
   }
 
   try {
-    const result = await validateSerial({ code, serialCode, confirm, env })
+    const result = await validateSerial({ code, serialCode, confirm, deviceId, env })
     log({ type: TYPES.scan, level: result.result === 'valid' ? LEVELS.success : LEVELS.warning,
       action: `Validation par code serie, resultat=${result.result}`, httpStatus: 200,
       durationMs: Date.now() - start, meta: { code, result: result.result } })
@@ -66,13 +66,13 @@ router.post('/validate-serial', async (req, res) => {
 // Remise d'un lot du jeu concours : le controleur saisit le code de retrait.
 router.post('/validate-coupon', async (req, res) => {
   const start = Date.now()
-  const { code, couponCode, confirm, env } = req.body || {}
+  const { code, couponCode, confirm, deviceId, env } = req.body || {}
   if (!code || !couponCode) {
     return res.status(400).json({ result: 'invalid', reason: 'missing_params' })
   }
 
   try {
-    const result = await validateCoupon({ code, couponCode, confirm, env })
+    const result = await validateCoupon({ code, couponCode, confirm, deviceId, env })
     log({ type: TYPES.scan, level: result.result === 'valid' ? LEVELS.success : LEVELS.warning,
       action: `Remise de lot proxiee, resultat=${result.result}`, httpStatus: 200,
       durationMs: Date.now() - start, meta: { code, result: result.result } })
@@ -98,6 +98,19 @@ router.post('/cancel', async (req, res) => {
   } catch (err) {
     console.error('[moov-events-scan/cancel]', err.message)
     return res.status(502).json({ ok: false })
+  }
+})
+
+// -- POST /session -----------------------------------------------------------------
+// One phone per access code: login, sign of life and logout.
+router.post('/session', async (req, res) => {
+  const { code, deviceId, action, env } = req.body || {}
+  if (!code || !deviceId) return res.status(400).json({ ok: false, reason: 'missing_params' })
+  try {
+    return res.json(await scanSession({ code, deviceId, action: action === 'close' ? 'close' : 'open', env }))
+  } catch (err) {
+    console.error('[moov-events-scan/session]', err.message)
+    return res.status(502).json({ ok: false, message: 'Service indisponible.' })
   }
 })
 

@@ -18,16 +18,34 @@ const BASE_URL = _rawBaseUrl.startsWith('/') ? window.location.origin + _rawBase
 // moov-events/src/services/auth.js).
 const ENV = _appBase.startsWith('/moov-events-scan-test') ? 'test' : 'prod'
 
+// Identifies this phone: an access code can only be used by one phone at a time.
+const DEVICE_KEY = 'moov-events-scan_device'
+const DEVICE_ID = (() => {
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  try {
+    const known = localStorage.getItem(DEVICE_KEY)
+    if (known) return known
+    localStorage.setItem(DEVICE_KEY, fresh)
+  } catch { /* storage unavailable: valid for this page only */ }
+  return fresh
+})()
+
+export const SESSION_ERRORS = {
+  busy: 'Ce code est déjà utilisé sur un autre téléphone. Déconnectez-le d\'abord, ou prenez un autre code.',
+  invalid: 'Code d\'accès inconnu ou révoqué.',
+}
+
 const CODE_KEY = 'moov-events-scan_code'
 
+// The phone stays logged in until the controller logs out, even once the browser is closed.
 export function getStoredCode() {
-  return sessionStorage.getItem(CODE_KEY) || ''
+  try { return localStorage.getItem(CODE_KEY) || '' } catch { return '' }
 }
 export function storeCode(code) {
-  sessionStorage.setItem(CODE_KEY, code)
+  try { localStorage.setItem(CODE_KEY, code) } catch { /* storage unavailable */ }
 }
 export function clearStoredCode() {
-  sessionStorage.removeItem(CODE_KEY)
+  try { localStorage.removeItem(CODE_KEY) } catch { /* storage unavailable */ }
 }
 
 /**
@@ -44,7 +62,7 @@ export async function validateScan(code, payload, confirm = false) {
   const res = await fetch(`${BASE_URL}/validate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, payload, confirm, env: ENV }),
+    body: JSON.stringify({ code, payload, confirm, deviceId: DEVICE_ID, env: ENV }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) throw new Error('Service de validation indisponible.')
@@ -61,7 +79,7 @@ export async function validateSerial(code, serialCode, confirm = false) {
   const res = await fetch(`${BASE_URL}/validate-serial`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, serialCode, confirm, env: ENV }),
+    body: JSON.stringify({ code, serialCode, confirm, deviceId: DEVICE_ID, env: ENV }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) throw new Error('Service de validation indisponible.')
@@ -77,7 +95,7 @@ export async function validateCoupon(code, couponCode, confirm = false) {
   const res = await fetch(`${BASE_URL}/validate-coupon`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, couponCode, confirm, env: ENV }),
+    body: JSON.stringify({ code, couponCode, confirm, deviceId: DEVICE_ID, env: ENV }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) throw new Error('Service de validation indisponible.')
@@ -99,17 +117,27 @@ export async function cancelScan(code, ticket) {
   } catch { /* audit uniquement, jamais bloquant */ }
 }
 
+const sessionBody = (code, action) => JSON.stringify({ code, action, deviceId: DEVICE_ID, env: ENV })
+
 /**
- * Nom de l'evenement associe a ce code d'acces, affiche dans l'en-tete du
- * scanner (voir ScannerView.vue) au lieu du seul code brut.
- * @returns {Promise<{ ok: boolean, eventTitle?: string, label?: string }>}
+ * Takes the code for this phone, or confirms it still holds it.
+ * Throws when the service cannot be reached (nothing is known about the code then).
+ * @returns {Promise<{ ok: boolean, reason?: 'invalid'|'busy', eventTitle?: string, counts?: object }>}
  */
-export async function getAccessCodeInfo(code) {
-  const url = new URL(`${BASE_URL}/access-code-info`)
-  url.searchParams.set('code', code)
-  url.searchParams.set('env', ENV)
-  const res = await fetch(url)
-  return res.json().catch(() => ({ ok: false }))
+export async function openSession(code) {
+  const res = await fetch(`${BASE_URL}/session`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sessionBody(code, 'open'),
+  })
+  const data = await res.json()
+  if (!res.ok || typeof data.ok !== 'boolean') throw new Error('Service indisponible.')
+  return data
+}
+
+/** Frees the code for another phone. */
+export function closeSession(code) {
+  fetch(`${BASE_URL}/session`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sessionBody(code, 'close'), keepalive: true,
+  }).catch(() => {})
 }
 
 /**

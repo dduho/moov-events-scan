@@ -19,14 +19,14 @@ function baseUrlFor(env) {
  *   doc de resolveAndConsume cote moov-events) : le controleur doit rappeler
  *   avec confirm:true apres validation dans la modale (ScannerView.vue).
  */
-async function validateScan({ code, payload, confirm, env }) {
+async function validateScan({ code, payload, confirm, deviceId, env }) {
   const secret = process.env.SCAN_SERVICE_SECRET
   if (!secret) throw new Error('SCAN_SERVICE_SECRET non configure')
 
   const res = await fetch(`${baseUrlFor(env)}/internal/scan/validate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-scan-secret': secret },
-    body: JSON.stringify({ code, payload, confirm: !!confirm }),
+    body: JSON.stringify({ code, payload, confirm: !!confirm, deviceId }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) {
@@ -42,14 +42,14 @@ async function validateScan({ code, payload, confirm, env }) {
  * @returns {Promise<object>} la reponse telle que renvoyee par
  *   moov-events (voir backend/src/routes/internal.js:/scan/validate-serial)
  */
-async function validateSerial({ code, serialCode, confirm, env }) {
+async function validateSerial({ code, serialCode, confirm, deviceId, env }) {
   const secret = process.env.SCAN_SERVICE_SECRET
   if (!secret) throw new Error('SCAN_SERVICE_SECRET non configure')
 
   const res = await fetch(`${baseUrlFor(env)}/internal/scan/validate-serial`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-scan-secret': secret },
-    body: JSON.stringify({ code, serialCode, confirm: !!confirm }),
+    body: JSON.stringify({ code, serialCode, confirm: !!confirm, deviceId }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) {
@@ -63,14 +63,14 @@ async function validateSerial({ code, serialCode, confirm, env }) {
  * temps que les tickets : apercu, puis confirm:true).
  * @param {{ code: string, couponCode: string, confirm?: boolean, env?: 'prod'|'test' }} params
  */
-async function validateCoupon({ code, couponCode, confirm, env }) {
+async function validateCoupon({ code, couponCode, confirm, deviceId, env }) {
   const secret = process.env.SCAN_SERVICE_SECRET
   if (!secret) throw new Error('SCAN_SERVICE_SECRET non configure')
 
   const res = await fetch(`${baseUrlFor(env)}/internal/scan/validate-coupon`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-scan-secret': secret },
-    body: JSON.stringify({ code, couponCode, confirm: !!confirm }),
+    body: JSON.stringify({ code, couponCode, confirm: !!confirm, deviceId }),
   })
   const data = await res.json().catch(() => ({}))
   if (res.status >= 500) {
@@ -134,4 +134,18 @@ async function getScanHistory({ code, page, pageSize, q, env }) {
   return data
 }
 
-module.exports = { validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory }
+/** Takes, keeps ('open') or frees ('close') an access code for one phone. */
+async function scanSession({ code, deviceId, action, env }) {
+  const secret = process.env.SCAN_SERVICE_SECRET
+  if (!secret) throw new Error('SCAN_SERVICE_SECRET non configure')
+
+  const res = await fetch(`${baseUrlFor(env)}/internal/scan/session`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-scan-secret': secret },
+    body: JSON.stringify({ code, deviceId, action }),
+  })
+  if (res.status >= 500) throw new Error('moov-events indisponible')
+  return res.json()
+}
+
+module.exports = { scanSession, validateScan, validateSerial, validateCoupon, cancelScan, getAccessCodeInfo, getScanHistory }
